@@ -1,0 +1,24 @@
+# Changelog
+
+## 0.1.0
+
+Split out of [ext-phasync](https://github.com/phasync/ext-phasync) at its commit `ffeff6c` (2.0.9 plus
+"a request's ini changes are undone when the worker has no request left"), which keeps the event loop
+side (`Suspension`, the poller, the blocking-call overrides, the thread pool, preemption, Scope).
+
+Moved here, renamed:
+
+- `phasync\ext\sapi()`, `run_next()`, `dup2()`, `include_global()`, `memo_stats()`, `gc_grace_stats()`,
+  `stat_cache_stats()` are now `Swerve\ext\...`.
+- `phasync.memo_memory`, `memo_min_ns`, `stat_cache`, `stat_cache_watches`, `test_stat_cache_untrusted`,
+  `gc_grace` are now `swerve.*`.
+- The `run`/`begin`/`finish` keywords were not moved (they stay on ext-phasync's `parked/keywords` branch).
+
+Changed by the split:
+
+- ext-swerve loads after ext-phasync (and Scope, ext/session, pcntl) whatever the order in `php.ini`; it also
+  loads without ext-phasync, then `sapi()` works for requests that never suspend.
+- The stat cache no longer relies on ext-phasync telling it about this process's writes: it chains its own
+  hooks on `php_stream_stdio_ops` (write, close, truncate) and on `exec()`, `system()`, `passthru()`,
+  `shell_exec()`, `proc_close()`, `pclose()` and `pcntl_wait*()`.
+- Pre-packaged binaries for PIE (`php_swerve-<version>_php<X.Y>-<arch>-<os>-<libc>-nts.zip`) on the releases.
