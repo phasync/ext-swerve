@@ -20,7 +20,7 @@ $show = static function (string $what) use ($paths) {
     foreach ($paths as $p) {
         for ($i = 0; $i < 2; $i++) {
             is_dir('/');
-            $v = [file_exists($p), is_file($p), is_link($p), @filesize($p), realpath($p) !== false];
+            $v = [file_exists($p), is_file($p), is_link($p), @filesize($p), realpath($p) !== false];   // once deleted: true from PHP's realpath cache under NTS, false under ZTS (none)
         }
         $r[] = implode('', array_map(static fn ($b) => is_bool($b) ? (int) $b : "($b)", $v));
     }
@@ -47,12 +47,12 @@ stream_wrapper_restore('file');
 var_dump(is_dir("$d/real/sub"));
 exec('rm -rf ' . $q($d));
 ?>
---EXPECT--
+--EXPECTF--
 none        00000 00000 00100 00000 00000 00000 00000 00000 00000
 created     110(3)1 110(3)1 111(3)1 110(3)1 110(3)1 00000 110(3)1 110(3)0 00000
 rewritten   110(6)1 110(6)1 111(6)1 110(6)1 110(6)1 00000 110(6)1 110(6)0 00000
 ln is a dir 110(6)1 110(1)1 111(6)1 110(6)1 110(6)1 00000 110(6)1 110(6)0 00000
-deleted     00001 110(1)1 00101 00001 00001 00000 00001 00000 00000
+deleted     0000%d 110(1)%d 0010%d 0000%d 0000%d 00000 0000%d 00000 00000
 W::url_stat
 bool(false)
 bool(true)

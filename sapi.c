@@ -46,7 +46,7 @@
 # if PHP_VERSION_ID >= 80600
 #  define PHASYNC_REQ_SESS_OBJMETHODS(X) X(sess_user_obj_methods, phasync_ps->mod_user_uses_object_methods_as_handlers)
 # else
-#  define PHASYNC_REQ_SESS_OBJMETHODS(X)
+#  define PHASYNC_REQ_SESS_OBJMETHODS(X) X(sess_user_class_name, phasync_ps->mod_user_class_name)
 # endif
 /* ext/session's per-request state (what its RINIT/RSHUTDOWN reset). Swapped
  * separately from PHASYNC_REQ_STATE, guarded by phasync_ps != NULL (session
@@ -60,7 +60,6 @@
 	X(sess_user_names,        phasync_ps->mod_user_names) \
 	X(sess_user_implemented,  phasync_ps->mod_user_implemented) \
 	X(sess_user_is_open,      phasync_ps->mod_user_is_open) \
-	X(sess_user_class_name,   phasync_ps->mod_user_class_name) \
 	PHASYNC_REQ_SESS_OBJMETHODS(X) \
 	X(sess_vars,              phasync_ps->session_vars) \
 	X(sess_http_vars,         phasync_ps->http_session_vars) \
@@ -83,7 +82,7 @@
 	X(headers,            SG(sapi_headers)) \
 	X(headers_sent,       SG(headers_sent)) \
 	PHASYNC_REQ_HEADER_CB(X) \
-	X(header_cb,          *phasync_header_cb_slot()) \
+	X(header_cb,          *swerve_header_cb_slot()) \
 	X(read_post_bytes,    SG(read_post_bytes)) \
 	X(post_read,          SG(post_read)) \
 	X(uploaded_files,     SG(rfc1867_uploaded_files)) \
@@ -493,11 +492,12 @@ static void phasync_req_state_init(phasync_req_state *st)
 			ZVAL_COPY(&dst[i], &src[i]);
 		}
 		st->sess_user_implemented = phasync_ps->mod_user_implemented;
+# if PHP_VERSION_ID >= 80600
+		st->sess_user_obj_methods = phasync_ps->mod_user_uses_object_methods_as_handlers;
+# else
 		if (phasync_ps->mod_user_class_name) {
 			st->sess_user_class_name = zend_string_copy(phasync_ps->mod_user_class_name);
 		}
-# if PHP_VERSION_ID >= 80600
-		st->sess_user_obj_methods = phasync_ps->mod_user_uses_object_methods_as_handlers;
 # endif
 	}
 #endif
@@ -593,9 +593,11 @@ static void phasync_req_state_free(phasync_req_state *st)
 	if (st->sess_vars) {
 		zend_string_release(st->sess_vars);
 	}
+#if PHP_VERSION_ID < 80600
 	if (st->sess_user_class_name) {
 		zend_string_release(st->sess_user_class_name);
 	}
+#endif
 	{
 		zval *names = (zval *) &st->sess_user_names;
 
@@ -1363,7 +1365,6 @@ static void phasync_req_minit(void)
 	if ((phasync_req_header_handler_prev = sapi_module.header_handler)) {
 		sapi_module.header_handler = phasync_req_header_handler;
 	}
-	phasync_req_sapi_const = zend_hash_str_find_ptr(EG(zend_constants), ZEND_STRL("PHP_SAPI"));
 	/* php_sapi_name() changes inside a request: never evaluated at compile time */
 	((zend_function *) zend_hash_str_find_ptr(CG(function_table), ZEND_STRL("php_sapi_name")))->common.fn_flags &= ~ZEND_ACC_COMPILE_TIME_EVAL;
 	{
@@ -1397,6 +1398,8 @@ static void phasync_req_rinit(void)
 	zend_internal_function *f;
 
 	zend_hash_init(&phasync_req_fibers, 8, NULL, NULL, 0);
+	/* this thread's: under ZTS each thread has its own copy of the constants table (made after MINIT) */
+	phasync_req_sapi_const = zend_hash_str_find_ptr(EG(zend_constants), ZEND_STRL("PHP_SAPI"));
 	/* PHP_SAPI changes inside a request, so it is read at run time: no compile-time
 	 * or optimizer substitution (CONST_PERSISTENT is put back in RSHUTDOWN, before
 	 * the executor's constant cleanup looks at it). */

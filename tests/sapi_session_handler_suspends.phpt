@@ -15,6 +15,9 @@ require __DIR__ . '/sink.inc';
 use function Swerve\ext\sapi;
 
 class MemoryHandler implements SessionHandlerInterface {
+    // PHP 8.6 warns without them
+    public function create_sid(): string { return bin2hex(random_bytes(16)); }
+    public function validateId(string $id): bool { return true; }
     public array $data = [];
     public array $seen = [];
     private function log(string $call, string $id): void {

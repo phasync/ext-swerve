@@ -21,4 +21,11 @@ Changed by the split:
 - The stat cache no longer relies on ext-phasync telling it about this process's writes: it chains its own
   hooks on `php_stream_stdio_ops` (write, close, truncate) and on `exec()`, `system()`, `passthru()`,
   `shell_exec()`, `proc_close()`, `pclose()` and `pcntl_wait*()`.
-- Pre-packaged binaries for PIE (`php_swerve-<version>_php<X.Y>-<arch>-<os>-<libc>-nts.zip`) on the releases.
+- Pre-packaged binaries for PIE (`php_swerve-<version>_php<X.Y>-<arch>-<os>-<libc>-<nts|zts>.zip`) on the releases.
+
+Platforms:
+
+- PHP 8.3 to 8.6, NTS and ZTS (one PHP thread per process: the CLI, Docker's images, whose `-cli` is ZTS from
+  8.6). The releases carry binaries for each (`-nts.zip` and `-zts.zip`, 48 in all).
+- It also builds into PHP itself (`ext/swerve` with `--enable-swerve`, as an embedding build does), which
+  needs ext/session built in too ([ext-phasync#26](https://github.com/phasync/ext-phasync/issues/26)).

@@ -10,6 +10,10 @@
 #include "php.h"
 #include "php_main.h"
 #include "php_ini.h"
+#ifndef INI_INT   /* PHP 8.6 dropped INI_INT() and INI_BOOL() */
+# define INI_INT(name) zend_ini_long((name), strlen(name), 0)
+# define INI_BOOL(name) ((bool) INI_INT(name))
+#endif
 #include "ext/standard/info.h"
 #include "php_streams.h"
 #include "php_network.h"

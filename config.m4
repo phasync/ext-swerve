@@ -14,4 +14,9 @@ if test "$PHP_SWERVE" != "no"; then
   PHP_SUBST(SWERVE_SHARED_LIBADD)
   PHP_NEW_EXTENSION(swerve, swerve.c, $ext_shared,, -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1)
   PHP_ADD_MAKEFILE_FRAGMENT
+  dnl built into PHP (ext/swerve): php_session_flush() and the rest are linked, not looked up
+  dnl at run time, so session must be built in too; phasync and pcntl, when built in, start first
+  PHP_ADD_EXTENSION_DEP(swerve, session)
+  PHP_ADD_EXTENSION_DEP(swerve, phasync, true)
+  PHP_ADD_EXTENSION_DEP(swerve, pcntl, true)
 fi

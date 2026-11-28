@@ -13,7 +13,7 @@ coroutine as a SAPI would, in a worker that serves many of them.
 - A memo for `json_decode()`, `unserialize()`, `file_get_contents()`, `scandir()` and `glob()`, an evented stat
   cache (Linux) and a grace period for young garbage (`swerve.gc_grace`), across requests.
 
-It needs PHP 8.3 to 8.5 on Linux or macOS. ext-phasync is optional to load but is what makes requests
+It needs PHP 8.3 to 8.6 (NTS, or ZTS with one PHP thread per process) on Linux or macOS. ext-phasync is optional to load but is what makes requests
 concurrent; swerve loads after it (and after Scope, ext/session and pcntl) whatever the order in `php.ini`.
 Until ext-phasync 2.0.9 all of this was part of ext-phasync: see [CHANGELOG.md](CHANGELOG.md).
 
@@ -37,7 +37,7 @@ pie install phasync/ext-phasync
 pie install phasync/ext-swerve
 ```
 
-PIE downloads a prebuilt binary from the release (PHP 8.3-8.5 NTS; Linux x86_64/arm64 glibc/musl and macOS
+PIE downloads a prebuilt binary from the release (PHP 8.3-8.6 NTS and ZTS; Linux x86_64/arm64 glibc/musl and macOS
 arm64/x86_64) and builds from source otherwise. By hand:
 
 ```sh

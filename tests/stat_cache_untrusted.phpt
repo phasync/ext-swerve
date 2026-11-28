@@ -16,7 +16,7 @@ $f = "$d/f";
 $show = static function () use ($f) {
     for ($i = 0; $i < 2; $i++) {
         is_dir('/');
-        $r = [file_exists($f), is_file($f), is_readable($f), @filesize($f), realpath($f) !== false];   // realpath(): PHP's realpath cache
+        $r = [file_exists($f), is_file($f), is_readable($f), @filesize($f), realpath($f) !== false];   // realpath(): PHP's realpath cache (NTS: still true once deleted; ZTS has none: false)
     }
     echo json_encode($r), "\n";
 };
@@ -29,10 +29,10 @@ rmdir($d);
 $s = Swerve\ext\stat_cache_stats();
 var_dump($s['enabled'], $s['hits'], $s['watches'], $s['entries'], $s['fallbacks'] > 0);
 ?>
---EXPECT--
+--EXPECTF--
 [false,false,false,false,false]
 [true,true,true,3,true]
-[false,false,false,false,true]
+[false,false,false,false,%s]
 bool(true)
 int(0)
 int(0)

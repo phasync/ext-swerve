@@ -24,7 +24,12 @@ static php_ps_globals *phasync_ps;
 static zend_function *swerve_header_cb_own;
 static zend_function **(*swerve_header_cb_slot_fn)(void);
 
-static zend_function **phasync_header_cb_slot(void)
+#ifndef COMPILE_DL_SWERVE
+/* built into PHP: so is ext-phasync, if at all, and its module has no handle to look the symbol up in */
+extern zend_function **phasync_header_cb_slot(void) __attribute__((weak));
+#endif
+
+static zend_function **swerve_header_cb_slot(void)
 {
 	return swerve_header_cb_slot_fn ? swerve_header_cb_slot_fn() : &swerve_header_cb_own;
 }
@@ -125,6 +130,9 @@ PHP_INI_END()
 
 static PHP_MINIT_FUNCTION(swerve)
 {
+#if defined(ZTS) && defined(COMPILE_DL_SWERVE)
+	ZEND_TSRMLS_CACHE_UPDATE();   /* this thread's globals, before the first CG()/EG() */
+#endif
 	/* dl() or FPM's php_admin_value[extension]: after startup, too late for the observers and hooks MINIT installs */
 	if (php_get_module_initialized()) {
 		EG(current_module)->module_started = 0;   /* no MSHUTDOWN for what never started */
@@ -139,6 +147,11 @@ static PHP_MINIT_FUNCTION(swerve)
 		if (m && m->handle) {
 			swerve_header_cb_slot_fn = DL_FETCH_SYMBOL(m->handle, "phasync_header_cb_slot");
 		}
+#ifndef COMPILE_DL_SWERVE
+		else if (m && phasync_header_cb_slot) {
+			swerve_header_cb_slot_fn = phasync_header_cb_slot;
+		}
+#endif
 	}
 #ifdef PHASYNC_HAVE_SESSION
 	{
@@ -182,6 +195,9 @@ static PHP_MSHUTDOWN_FUNCTION(swerve)
 
 static PHP_RINIT_FUNCTION(swerve)
 {
+#if defined(ZTS) && defined(COMPILE_DL_SWERVE)
+	ZEND_TSRMLS_CACHE_UPDATE();   /* this thread's globals, before the first CG()/EG() */
+#endif
 	phasync_req_rinit();
 	phasync_gc_rinit();
 	return SUCCESS;

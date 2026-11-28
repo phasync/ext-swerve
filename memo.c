@@ -475,7 +475,11 @@ static ZEND_NAMED_FUNCTION(phasync_memo_json_decode)
 	t = assoc && Z_TYPE_P(assoc) == IS_TRUE ? &phasync_memo_arrays : &phasync_memo_objects;
 	if ((found = phasync_memo_find_text(t, Z_STR_P(text), &print))) {
 		phasync_memo_json_hits++;
+#if PHP_VERSION_ID >= 80600
+		php_json_error_details_clear(&JSON_G(error_details));   /* 8.6 keeps the error's location too */
+#else
 		JSON_G(error_code) = PHP_JSON_ERROR_NONE;
+#endif
 		phasync_memo_out(return_value, &phasync_memo_touch(t, found)->value);
 		return;
 	}

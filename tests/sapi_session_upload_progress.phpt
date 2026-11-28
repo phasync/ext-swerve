@@ -11,6 +11,8 @@ session.use_cookies=1
 session.use_only_cookies=1
 session.cache_limiter=
 session.upload_progress.enabled=1
+; in the INI: recent PHP (8.3.37, 8.6.0) refuses session ini changes at runtime while upload progress is enabled
+session.save_path={TMP}
 session.upload_progress.cleanup=0
 session.upload_progress.prefix=upload_progress_
 session.upload_progress.name=PHP_SESSION_UPLOAD_PROGRESS
@@ -20,10 +22,6 @@ session.upload_progress.min_freq=0.000000001
 <?php
 require __DIR__ . '/sink.inc';
 use function Swerve\ext\sapi;
-
-$dir = sys_get_temp_dir() . '/phasync_sapi_upprog_' . getmypid();
-@mkdir($dir);
-ini_set('session.save_path', $dir);
 
 $bd = 'XyZ';
 $s = new Sink;
@@ -39,8 +37,6 @@ sapi(function () use (&$r) {
     session_destroy();
 }, $s);
 var_dump(...$r);
-array_map("unlink", glob("$dir/sess_*"));
-rmdir($dir);
 ?>
 --EXPECTF--
 bool(true)

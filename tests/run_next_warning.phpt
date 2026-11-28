@@ -24,7 +24,7 @@ echo $out, "status: $status\n";
 unlink("$d/m");
 rn_clean($d);
 ?>
---EXPECT--
-Warning: fopen(/nonexistent/x): Failed to open stream: No such file or directory in DIR/main.php on line 7
-fopen(/nonexistent/x): Failed to open stream: No such file or directory
+--EXPECTF--
+Warning: fopen(%S): Failed to open stream: No such file or directory in DIR/main.php on line 7
+fopen(%S): Failed to open stream: No such file or directory
 status: 0
