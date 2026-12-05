@@ -460,8 +460,9 @@ static void phasync_req_state_init(phasync_req_state *st)
 	if (PG(expose_php)) {
 		sapi_header_struct h;
 
-		h.header_len = sizeof(SAPI_PHP_VERSION_HEADER) - 1;
-		h.header = estrndup(SAPI_PHP_VERSION_HEADER, h.header_len);
+		/* the running PHP's version: SAPI_PHP_VERSION_HEADER is the one of the headers this was built with,
+		 * and a pre-built binary runs on every patch release of its minor */
+		h.header_len = spprintf(&h.header, 0, "X-Powered-By: PHP/%s", php_version());
 		zend_llist_add_element(&st->headers.headers, &h);
 	}
 #if PHP_VERSION_ID >= 80600
