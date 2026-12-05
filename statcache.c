@@ -100,7 +100,7 @@ static bool phasync_sc_event(const struct inotify_event *ev)
 {
 	zend_string *d;
 	char t[MAXPATHLEN];
-	size_t tl;
+	size_t tl, nl;
 
 	phasync_sc_events++;
 	if (ev->mask & IN_Q_OVERFLOW) {
@@ -113,9 +113,18 @@ static bool phasync_sc_event(const struct inotify_event *ev)
 		return false;  /* the directory itself */
 	}
 	tl = ZSTR_LEN(d) == 1 ? 0 : ZSTR_LEN(d);
+	nl = strnlen(ev->name, ev->len);
+	if (tl + 1 + nl >= sizeof t) {
+		return false;  /* a path longer than any cached one */
+	}
 	memcpy(t, ZSTR_VAL(d), tl);
 	t[tl++] = '/';
-	tl += strlcpy(t + tl, ev->name, sizeof t - tl);
+	/* not strlcpy(): PHP's headers make it php_strlcpy() where the build's libc lacks it (Debian
+	 * 12, where the release binaries are built), and PHP built on a libc that has it (the official
+	 * images since Debian 13) does not export php_strlcpy(): undefined symbol there */
+	memcpy(t + tl, ev->name, nl);
+	tl += nl;
+	t[tl] = '\0';
 	if (zend_hash_str_exists(&phasync_sc_dirs, t, tl)) {
 		return false;  /* a directory we resolve through */
 	}

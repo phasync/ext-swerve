@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A form POST no longer kills the worker on PHP 8.3.0 to 8.3.35 (`undefined symbol: sapi_read_post_data`): PHP exports that function only from 8.3.36 and 8.4, and the 8.3 binaries, built on 8.3.36+, called it. On 8.3 ext-swerve has its own copy now.
+- The stat cache no longer uses `strlcpy()`, which PHP's headers turn into `php_strlcpy()` on Debian 12 (where the release binaries are built) and which PHP on the Debian 13 images (the default official images) does not export: the first file change under a watched directory would have failed with an undefined symbol.
+- CI builds as the release does and loads the binaries, every symbol resolved at once, on each minor's first and current official image, and runs the form POST tests there (`tools/check-other-images.sh`).
 - `X-Powered-By` names the running PHP version, not the version of the PHP headers the binary was built with.
 - Release binaries for PIE are `.tgz` archives instead of `.zip`: PIE opens a `.zip` only with ext-zip or `unzip`, which the official Docker images lack, and PIE 1.6 then built from source.
 - README: who needs ext-swerve (Swerve installs it itself), the split from ext-phasync at 2.1.0, `unzip` for PIE on the official images, installing into one project with charm/composer-pie.

@@ -26,6 +26,38 @@ jobs:
           git clone -q --depth 1 -b "$BRANCH" https://github.com/phasync/ext-phasync.git "$RUNNER_TEMP/ext-phasync"
       - run: tools/check-static-build.sh ${{ matrix.php }} "$RUNNER_TEMP/ext-phasync" "$RUNNER_TEMP/php"
 
+  other-images:
+    # The release's binaries are built on each minor's latest Debian 12 image and run on all of its
+    # images: a symbol PHP exports only from a later patch, or only on another libc, failed at its
+    # first use (sapi_read_post_data: every form POST on php:8.3 before 8.3.36; php_strlcpy: the
+    # stat cache on the Debian 13 images). Built that way, then loaded with every symbol resolved at
+    # once, and the form POST tests run, on the minor's first and current official images.
+    name: Release build on php:${{ matrix.run }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { minor: '8.3', run: 8.3.0-cli }
+          - { minor: '8.3', run: 8.3-cli }
+          - { minor: '8.4', run: 8.4.1-cli }
+          - { minor: '8.4', run: 8.4-cli }
+          - { minor: '8.5', run: 8.5.0-cli }
+          - { minor: '8.5', run: 8.5-cli }
+          - { minor: '8.6', run: 8.6.0-cli }
+          - { minor: '8.6', run: 8.6-cli }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: ext-phasync (its branch of the same name, else main)
+        run: |
+          BRANCH="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+          git ls-remote --exit-code --heads https://github.com/phasync/ext-phasync.git "$BRANCH" >/dev/null || BRANCH=main
+          git clone -q --depth 1 -b "$BRANCH" https://github.com/phasync/ext-phasync.git "$RUNNER_TEMP/ext-phasync"
+      - name: Build, load and POST
+        env:
+          TESTS: tests/sapi_superglobals.phpt tests/sapi_request_body.phpt tests/sapi_request_startup.phpt tests/sapi_upload_concurrent.phpt tests/sapi_large_upload.phpt
+        run: tools/check-other-images.sh ${{ matrix.minor }} ${{ matrix.run }} "$RUNNER_TEMP/ext-phasync"
+
   build-test:
     name: PHP ${{ matrix.php }} ${{ matrix.ts }}
     runs-on: ubuntu-latest
