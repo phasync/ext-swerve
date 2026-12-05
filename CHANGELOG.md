@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `X-Powered-By` names the running PHP version, not the headers' version the binary was built with.
+- `X-Powered-By` names the running PHP version, not the version of the PHP headers the binary was built with.
 - Release binaries for PIE are `.tgz` archives instead of `.zip`: PIE opens a `.zip` only with ext-zip or `unzip`, which the official Docker images lack, and PIE 1.6 then built from source.
 - README: who needs ext-swerve (Swerve installs it itself), the split from ext-phasync at 2.1.0, `unzip` for PIE on the official images, installing into one project with charm/composer-pie.
 
