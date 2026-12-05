@@ -1,0 +1,79 @@
+name: Release build on other images
+
+# The release-style binary on each minor's first and current official images
+# (tools/check-other-images.sh). Heavy, and it pulls images: on pull requests that change the C
+# sources or the build, before a release (release.yml calls it), weekly, and by hand.
+on:
+  pull_request:
+    paths: ['**.c', '**.h', config.m4, tools/check-other-images.sh, tools/exports.map, .github/workflows/other-images.yml]
+  schedule:
+    - cron: '43 5 * * 1'
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  other-images:
+    # The release's binaries are built on each minor's latest Debian 12 image and run on all of its
+    # images: a symbol PHP exports only from a later patch, or only on another libc, failed at its
+    # first use (sapi_read_post_data: every form POST on php:8.3 before 8.3.36; php_strlcpy: the
+    # stat cache on the Debian 13 images). Built that way, then loaded with every symbol resolved at
+    # once, and the form POST tests run, on the minor's first and current official images.
+    name: Release build on php:${{ matrix.run }}
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ github.event_name == 'schedule' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { minor: '8.3', run: 8.3.0-cli }
+          - { minor: '8.3', run: 8.3-cli }
+          - { minor: '8.4', run: 8.4.1-cli }
+          - { minor: '8.4', run: 8.4-cli }
+          - { minor: '8.5', run: 8.5.0-cli }
+          - { minor: '8.5', run: 8.5-cli }
+          - { minor: '8.6', run: 8.6.0-cli }
+          - { minor: '8.6', run: 8.6-cli }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: ext-phasync (its branch of the same name, else main)
+        run: |
+          BRANCH="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+          git ls-remote --exit-code --heads https://github.com/phasync/ext-phasync.git "$BRANCH" >/dev/null || BRANCH=main
+          for i in 1 2 3; do git clone -q --depth 1 -b "$BRANCH" https://github.com/phasync/ext-phasync.git "$RUNNER_TEMP/ext-phasync" && break; [ $i = 3 ] && exit 1; sleep 20; done
+      - name: Build, load, POST and sessions
+        env:
+          TESTS: tests/sapi_superglobals.phpt tests/sapi_request_body.phpt tests/sapi_request_startup.phpt tests/sapi_upload_concurrent.phpt tests/sapi_large_upload.phpt tests/sapi_session_assigned_survives_switch.phpt tests/sapi_session_isolated.phpt tests/sapi_session_scope_suspend.phpt
+        run: tools/check-other-images.sh ${{ matrix.minor }} ${{ matrix.run }} "$RUNNER_TEMP/ext-phasync"
+      - name: Passed
+        run: 'true'
+
+  # A scheduled run reports a problem once: its jobs do not fail the run (continue-on-error on
+  # schedule), and this fails only when they did not all pass and the last scheduled run's did.
+  # Every checked job ends with a step named "Passed", which runs only when all before it passed.
+  verdict:
+    if: always() && github.event_name == 'schedule'
+    needs: [other-images]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          passed() {  # run id: every job but this one reached its "Passed" step
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1/jobs?per_page=100" \
+              --jq '[.jobs[] | select(.name != "verdict") | [.steps[] | select(.name == "Passed" and .conclusion == "success")] | length > 0] | all' | grep -qx true
+          }
+          passed "$GITHUB_RUN_ID" && exit 0
+          wf=$(basename "${WORKFLOW_REF%@*}")
+          prev=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$wf/runs?event=schedule&status=completed&per_page=1" --jq '.workflow_runs[0].id // empty')
+          if [ -n "$prev" ] && ! passed "$prev"; then
+            echo "::warning::Still failing, as the last scheduled run ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$prev) did, which reported it."
+            exit 0
+          fi
+          echo "::error::A job of this run failed (above). Later scheduled runs stay quiet while it keeps failing."
+          exit 1

@@ -15,15 +15,33 @@ minor=$1 run=$2
 here=$(cd "$(dirname "$0")/.." && pwd)
 phasync=$(cd "$3" && pwd)
 case "$(uname -m)" in aarch64|arm64) platform=linux/arm64;; *) platform=linux/amd64;; esac
+build=${BUILD_IMAGE:-php:$minor-cli-bookworm}
+# An official image from Amazon ECR's mirror of Docker Hub's library first (no anonymous pull
+# limit to speak of), from Docker Hub second; retried, as either may refuse for a while
+pull() {
+    for i in 1 2 3 4 5; do
+        docker pull -q --platform "$platform" "public.ecr.aws/docker/library/$1" >/dev/null 2>&1 \
+            && docker tag "public.ecr.aws/docker/library/$1" "$1" && return 0
+        docker pull -q --platform "$platform" "$1" >/dev/null 2>&1 && return 0
+        sleep 30
+    done
+    echo "check-other-images: cannot pull $1" >&2
+    return 1
+}
+pull "$build"
+pull "php:$run"
 work=$(mktemp -d)
 # the sources as git has them (tracked and new files, not a build's leftovers)
 for e in phasync swerve; do
     dir=$here; [ $e = phasync ] && dir=$phasync
     mkdir -p "$work/src/$e" && (cd "$dir" && git ls-files -co --exclude-standard -z | xargs -0 tar -cf - | tar -xf - -C "$work/src/$e")
 done
-trap 'docker run --rm -v "$work:/w" alpine rm -rf /w/b /w/src 2>/dev/null; rm -rf "$work"' EXIT
-docker run --rm --platform "$platform" -v "$work:/w" "${BUILD_IMAGE:-php:$minor-cli-bookworm}" sh -ec '
-    apt-get -qq update >/dev/null && apt-get -qq install -y --no-install-recommends libxml2-dev >/dev/null
+trap 'docker run --rm --pull=never -v "$work:/w" "$build" rm -rf /w/b /w/src 2>/dev/null; rm -rf "$work"' EXIT
+docker run --rm --pull=never --platform "$platform" -v "$work:/w" "$build" sh -ec '
+    for i in 1 2 3 4; do   # the mirrors are retried
+        apt-get -qq update >/dev/null && apt-get -qq install -y --no-install-recommends libxml2-dev >/dev/null && break
+        [ $i = 4 ] && exit 1; sleep 20
+    done
     mkdir -p /w/b && cp -r /w/src/phasync /w/b/phasync && cp -r /w/src/swerve /w/b/swerve
     for e in phasync swerve; do
         cd /w/b/$e
@@ -31,7 +49,7 @@ docker run --rm --platform "$platform" -v "$work:/w" "${BUILD_IMAGE:-php:$minor-
     done
     cp /w/b/phasync/modules/phasync.so /w/b/swerve/modules/
     php -v | head -1'
-docker run --rm --platform "$platform" -v "$work:/w" -e TESTS="${TESTS:-tests/}" "php:$run" sh -ec '
+docker run --rm --pull=never --platform "$platform" -v "$work:/w" -e TESTS="${TESTS:-tests/}" "php:$run" sh -ec '
     php -v | head -1
     docker-php-ext-install pcntl sockets >/dev/null 2>&1
     cp /w/b/swerve/modules/phasync.so /w/b/swerve/modules/swerve.so "$(php-config --extension-dir)"
