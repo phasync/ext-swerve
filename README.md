@@ -15,7 +15,7 @@ coroutine as a SAPI would, in a worker that serves many of them.
 
 It needs PHP 8.3 to 8.6 (NTS, or ZTS with one PHP thread per process) on Linux or macOS. ext-phasync is optional to load but is what makes requests
 concurrent; swerve loads after it (and after Scope, ext/session and pcntl) whatever the order in `php.ini`.
-Until ext-phasync 2.0.9 all of this was part of ext-phasync: see [CHANGELOG.md](CHANGELOG.md).
+Up to ext-phasync 2.0.x all of this was part of ext-phasync; ext-phasync 2.1.0 moved it here (see [CHANGELOG.md](CHANGELOG.md)). You need it only to build a server like Swerve: Swerve installs it into its project by itself.
 
 ## Build and test
 
@@ -38,7 +38,10 @@ pie install phasync/ext-swerve
 ```
 
 PIE downloads a prebuilt binary from the release (PHP 8.3-8.6 NTS and ZTS; Linux x86_64/arm64 glibc/musl and macOS
-arm64/x86_64) and builds from source otherwise. By hand:
+arm64/x86_64) and builds from source otherwise. The 0.1.0 binaries are `.zip` files, which PIE opens only with `unzip`
+or ext-zip: on the official Docker images, `apt-get install -y unzip` first, or PIE builds from source. Into one project
+instead of the system PHP: `vendor/bin/pie install phasync/ext-swerve` with
+[charm/composer-pie](https://github.com/charm-php/composer-pie). By hand:
 
 ```sh
 php -d extension=/path/to/phasync.so -d extension=/path/to/swerve.so your-server.php
