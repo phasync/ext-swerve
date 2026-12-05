@@ -18,12 +18,12 @@ jobs:
         php: ['8.3', '8.6']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends autoconf >/dev/null
+      - run: for i in 1 2 3; do sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends autoconf >/dev/null && break; [ $i = 3 ] && exit 1; sleep 20; done
       - name: ext-phasync (its branch of the same name, else main)
         run: |
           BRANCH="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
           git ls-remote --exit-code --heads https://github.com/phasync/ext-phasync.git "$BRANCH" >/dev/null || BRANCH=main
-          git clone -q --depth 1 -b "$BRANCH" https://github.com/phasync/ext-phasync.git "$RUNNER_TEMP/ext-phasync"
+          for i in 1 2 3; do git clone -q --depth 1 -b "$BRANCH" https://github.com/phasync/ext-phasync.git "$RUNNER_TEMP/ext-phasync" && break; [ $i = 3 ] && exit 1; sleep 20; done
       - run: tools/check-static-build.sh ${{ matrix.php }} "$RUNNER_TEMP/ext-phasync" "$RUNNER_TEMP/php"
 
   build-test:
@@ -43,14 +43,14 @@ jobs:
 
       - name: PHP extensions and tools
         run: |
-          apt-get update -q && apt-get install -y -q --no-install-recommends git unzip libxml2-dev >/dev/null
+          for i in 1 2 3; do apt-get update -q && apt-get install -y -q --no-install-recommends git unzip libxml2-dev >/dev/null && break; [ $i = 3 ] && exit 1; sleep 20; done
           docker-php-ext-install -j"$(nproc)" pcntl sockets >/dev/null
 
       - name: Build ext-phasync (its branch of the same name, else main)
         run: |
           BRANCH="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
           git ls-remote --exit-code --heads https://github.com/phasync/ext-phasync.git "$BRANCH" >/dev/null || BRANCH=main
-          git clone -q --depth 1 -b "$BRANCH" https://github.com/phasync/ext-phasync.git "$RUNNER_TEMP/ext-phasync"
+          for i in 1 2 3; do git clone -q --depth 1 -b "$BRANCH" https://github.com/phasync/ext-phasync.git "$RUNNER_TEMP/ext-phasync" && break; [ $i = 3 ] && exit 1; sleep 20; done
           cd "$RUNNER_TEMP/ext-phasync"
           phpize && ./configure --enable-phasync CFLAGS="-g -O2" && make -j"$(nproc)"
           echo "PHASYNC_SO=$PWD/modules/phasync.so" >> "$GITHUB_ENV"
