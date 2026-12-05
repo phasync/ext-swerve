@@ -1156,6 +1156,62 @@ static void phasync_req_prebuffer(phasync_request *r)
 	php_stream_rewind(r->prebody);
 }
 
+#if PHP_VERSION_ID < 80400
+/* sapi_read_post_data() as main/SAPI.c has it: static up to PHP 8.3.35, exported from 8.3.36
+ * (php-src 3584a98bda) and 8.4. A binary built on 8.3.36+ calling PHP's own then fails on
+ * 8.3.0-8.3.35 at the first form POST ("undefined symbol: sapi_read_post_data"), so on 8.3
+ * this copy runs on every patch release. */
+static void swerve_read_post_data(void)
+{
+	sapi_post_entry *post_entry;
+	uint32_t content_type_length = (uint32_t) strlen(SG(request_info).content_type);
+	char *content_type = estrndup(SG(request_info).content_type, content_type_length);
+	char *p;
+	char oldchar = 0;
+	void (*post_reader_func)(void) = NULL;
+
+	/* lowercase, and only the type: up to the first ';', ',' or ' ' */
+	for (p = content_type; p < content_type + content_type_length; p++) {
+		switch (*p) {
+			case ';':
+			case ',':
+			case ' ':
+				content_type_length = p - content_type;
+				oldchar = *p;
+				*p = 0;
+				break;
+			default:
+				*p = tolower((unsigned char) *p);
+				break;
+		}
+	}
+	if ((post_entry = zend_hash_str_find_ptr(&SG(known_post_content_types), content_type, content_type_length)) != NULL) {
+		SG(request_info).post_entry = post_entry;
+		post_reader_func = post_entry->post_reader;
+	} else {
+		SG(request_info).post_entry = NULL;
+		if (UNEXPECTED(!sapi_module.default_post_reader)) {
+			SG(request_info).content_type_dup = NULL;
+			sapi_module.sapi_error(E_WARNING, "Unsupported content type:  '%s'", content_type);
+			efree(content_type);
+			return;
+		}
+	}
+	if (oldchar) {
+		*(p - 1) = oldchar;
+	}
+	SG(request_info).content_type_dup = content_type;
+	if (post_reader_func) {
+		post_reader_func();
+	}
+	if (sapi_module.default_post_reader) {
+		sapi_module.default_post_reader();
+	}
+}
+#else
+# define swerve_read_post_data sapi_read_post_data
+#endif
+
 /* The request's start, as php_request_startup() does it: a POST form's body read and
  * parsed (sapi_activate()), then the request superglobals created by PHP's own callbacks
  * (php_hash_environment()), all of them now, since compiled code that names one is cached
@@ -1187,7 +1243,7 @@ static void phasync_req_startup(phasync_request *r)
 	PG(modules_activated) = false;
 	zend_try {
 		if (post) {
-			sapi_read_post_data();             /* reads the body read ahead: never waits */
+			swerve_read_post_data();           /* reads the body read ahead: never waits */
 		}
 		for (size_t i = 0; i < sizeof(names) / sizeof(names[0]) && !EG(exception); i++) {
 			zend_auto_global *ag = zend_hash_str_find_ptr(CG(auto_globals), names[i], strlen(names[i]));
