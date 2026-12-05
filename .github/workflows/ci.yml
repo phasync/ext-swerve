@@ -53,9 +53,9 @@ jobs:
           BRANCH="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
           git ls-remote --exit-code --heads https://github.com/phasync/ext-phasync.git "$BRANCH" >/dev/null || BRANCH=main
           git clone -q --depth 1 -b "$BRANCH" https://github.com/phasync/ext-phasync.git "$RUNNER_TEMP/ext-phasync"
-      - name: Build, load and POST
+      - name: Build, load, POST and sessions
         env:
-          TESTS: tests/sapi_superglobals.phpt tests/sapi_request_body.phpt tests/sapi_request_startup.phpt tests/sapi_upload_concurrent.phpt tests/sapi_large_upload.phpt
+          TESTS: tests/sapi_superglobals.phpt tests/sapi_request_body.phpt tests/sapi_request_startup.phpt tests/sapi_upload_concurrent.phpt tests/sapi_large_upload.phpt tests/sapi_session_assigned_survives_switch.phpt tests/sapi_session_isolated.phpt tests/sapi_session_scope_suspend.phpt
         run: tools/check-other-images.sh ${{ matrix.minor }} ${{ matrix.run }} "$RUNNER_TEMP/ext-phasync"
 
   build-test:
