@@ -1,6 +1,7 @@
 {
     "name": "phasync/ext-swerve",
     "description": "PHP extension for hosting PHP requests in a PHP-written server: sapi() runs a request under a host object, run_next(), include_global(), a memo, an evented stat cache and a GC grace. Builds on ext-phasync.",
+    "homepage": "https://github.com/phasync/ext-swerve",
     "type": "php-ext",
     "license": "MIT",
     "keywords": ["swerve", "phasync", "sapi", "server", "extension"],
@@ -11,6 +12,7 @@
         }
     ],
     "support": {
+        "docs": "https://github.com/phasync/ext-swerve#readme",
         "issues": "https://github.com/phasync/ext-swerve/issues",
         "source": "https://github.com/phasync/ext-swerve"
     },
