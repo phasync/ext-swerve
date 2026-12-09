@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
 
+- A request whose client left (a failed `write()`, `ignore_user_abort` off) releases its variables as it ends, as PHP does when an aborted script ends: their destructors run at the write that found the client gone. They were kept until the process ended, so whatever they held stayed taken: under `Swerve\Server`, each abandoned stream kept its slot of a limited resource for good (phasync/swerve#137). The request now ends with `exit()`'s unwind, which releases each frame as it leaves it and still runs no `catch` and no `finally`; `sapi()` ends only that request, as before. A write that fails outside the code `sapi()` runs (in another coroutine of the request, or while an exception unwinds) ends it as before.
 - A form POST no longer kills the worker on PHP 8.3.0 to 8.3.35 (`undefined symbol: sapi_read_post_data`): PHP exports that function only from 8.3.36 and 8.4, and the 8.3 binaries, built on 8.3.36+, called it. On 8.3 ext-swerve has its own copy now.
 - The stat cache no longer uses `strlcpy()`, which PHP's headers turn into `php_strlcpy()` on Debian 12 (where the release binaries are built) and which PHP on the Debian 13 images (the default official images) does not export: the first file change under a watched directory would have failed with an undefined symbol.
 - CI builds as the release does and loads the binaries, every symbol resolved at once, on each minor's first and current official image, and runs the form POST tests there (`tools/check-other-images.sh`).
