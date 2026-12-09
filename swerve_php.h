@@ -188,6 +188,6 @@ static zend_always_inline void zend_safe_assign_to_variable_noref(zval *variable
 #include "ext/filter/php_filter.h"
 #include "main/php_variables.h"
 
-#define PHP_SWERVE_VERSION "0.1.0"
+#define PHP_SWERVE_VERSION "0.1.1"
 
 #endif /* SWERVE_PHP_H */

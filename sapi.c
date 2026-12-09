@@ -135,6 +135,8 @@ typedef struct phasync_request {
 	uint32_t refcount;                 /* the sapi() call + each fiber of the request */
 	bool ended;                        /* output of fibers still running is discarded */
 	bool aborted;                      /* a write() failed: the bailout at that write is ours to swallow, not a real fatal/exit() */
+	bool unwinding;                    /* ...and the exit() unwind thrown at it instead, which sapi() drops */
+	zend_fiber_context *ctx;           /* the fiber sapi() runs the code in */
 	zend_string *name;                 /* PHP_SAPI and php_sapi_name() while installed */
 	zval sapi;
 	zend_function *m_write, *m_read, *m_send_headers, *m_flush, *m_connection_aborted;
@@ -684,13 +686,26 @@ static void phasync_req_call(phasync_request *r, zend_function *fn, zval *rv, ui
 }
 
 /* The client is gone: later output is discarded, and, unless ignore_user_abort(),
- * the write that discovered it bails out (as every other SAPI's ub_write does) --
- * r->aborted marks it as ours, so swerve_ext_sapi() unwinds only this request
- * (no catch, no finally, like exit()) instead of letting it end the whole process
- * the way a real fatal error or exit() does. */
+ * the request ends at the write that discovered it, as every other SAPI's ub_write
+ * does -- no catch, no finally, like exit() -- and swerve_ext_sapi() ends only this
+ * request, not the whole process the way a real fatal error or exit() does.
+ *
+ * In the code sapi() runs, it ends with exit()'s own unwind (r->unwinding), which
+ * releases the code's variables as it leaves each frame: PHP releases them as an
+ * aborted script ends, and a bailout would keep them until the process ends
+ * (phasync/swerve#137). Elsewhere (another coroutine, an exception already
+ * unwinding, no code running) it bails out as PHP does (r->aborted marks it ours). */
 static void phasync_req_aborted(phasync_request *r)
 {
 	r->aborted = true;
+	if (!PG(ignore_user_abort) && !EG(exception) && EG(current_execute_data)
+			&& EG(current_fiber_context) == r->ctx) {
+		PG(connection_status) = PHP_CONNECTION_ABORTED;
+		php_output_set_status(PHP_OUTPUT_DISABLED);
+		r->unwinding = true;
+		zend_throw_unwind_exit();
+		return;
+	}
 	php_handle_aborted_connection();
 }
 
@@ -1331,6 +1346,7 @@ ZEND_FUNCTION(swerve_ext_sapi)
 		phasync_req_request_info(r, m_request_info);
 	}
 	zend_hash_index_add_new_ptr(&phasync_req_fibers, PHASYNC_REQ_KEY(ctx), r);
+	r->ctx = ctx;
 	ZVAL_UNDEF(&retval);
 	if (!EG(exception)) {
 		phasync_req_install(r);
@@ -1388,6 +1404,9 @@ ZEND_FUNCTION(swerve_ext_sapi)
 				bailed = true;
 			}
 		} zend_end_try();
+		if (r->unwinding && EG(exception) && zend_is_unwind_exit(EG(exception))) {
+			zend_clear_exception();   /* the aborted request's end, not an exit() of the program */
+		}
 	}
 	zend_hash_index_del(&phasync_req_fibers, PHASYNC_REQ_KEY(ctx));
 	phasync_req_install(NULL);
